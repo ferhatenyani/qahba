@@ -10,12 +10,12 @@
     "db:migrate": "node scripts/migrate.mjs",
     "hash-password": "node scripts/hash-password.mjs",
     "seed": "node scripts/seed.mjs",
-    "icons": "node scripts/make-icons.mjs"
+    "icons": "node scripts/make-icons.mjs",
+    "test": "node --no-warnings --test tests/ledger.test.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.4",
     "@neondatabase/serverless": "^1.2.2",
-    "@vercel/blob": "^3.0.1",
     "clsx": "^2.1.1",
     "drizzle-orm": "^0.45.4",
     "exceljs": "^4.4.0",

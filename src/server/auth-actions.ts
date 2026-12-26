@@ -2,12 +2,8 @@
 
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { eq } from "drizzle-orm";
-import { checkCredentials, hashSecret, verifySecret } from "@/lib/auth";
+import { checkCredentials } from "@/lib/auth";
 import { SESSION_COOKIE, SESSION_DAYS, signSession } from "@/lib/session";
-import { getDb, schema as s } from "@/db";
-import { ctx, refresh } from "./helpers";
-import { getRawSettings } from "./data";
 
 // Best-effort brute-force protection (per server instance).
 const attempts = new Map<string, { n: number; until: number }>();
@@ -50,36 +46,4 @@ export async function logout() {
   const store = await cookies();
   store.delete(SESSION_COOKIE);
   redirect("/login");
-}
-
-/* ---------- PIN lock ---------- */
-
-export async function setPin(pin: string | null) {
-  const db = await ctx();
-  if (pin !== null && !/^\d{4,6}$/.test(pin)) return { ok: false as const, error: "Le code doit faire 4 à 6 chiffres." };
-  if (pin === null) {
-    await db.delete(s.settings).where(eq(s.settings.key, "pinHash"));
-  } else {
-    const value = hashSecret(pin);
-    await db.insert(s.settings).values({ key: "pinHash", value }).onConflictDoUpdate({ target: s.settings.key, set: { value } });
-  }
-  refresh();
-  return { ok: true as const };
-}
-
-export async function verifyPin(pin: string) {
-  await ctx();
-  const st = await getRawSettings();
-  await new Promise((r) => setTimeout(r, 250));
-  return { ok: verifySecret(pin, st.pinHash) };
-}
-
-export async function unlockWithPassword(password: string) {
-  await ctx();
-  await new Promise((r) => setTimeout(r, 350));
-  return { ok: checkCredentials(process.env.AUTH_USERNAME ?? "admin", password) };
-}
-
-export async function ensureDb() {
-  await getDb();
 }

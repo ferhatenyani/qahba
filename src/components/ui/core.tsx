@@ -31,9 +31,9 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function 
       className={cn(
         "inline-flex shrink-0 select-none items-center justify-center gap-2 whitespace-nowrap font-medium transition-colors duration-100 disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0",
         size === "sm" && "h-8 rounded-sm px-2.5 text-[13px]",
-        size === "md" && "h-10 rounded-sm px-3.5 text-sm md:h-9",
-        size === "lg" && "h-11 rounded-md px-5 text-[15px]",
-        size === "icon" && "size-10 rounded-sm md:size-9",
+        size === "md" && "h-11 rounded-md px-4 text-[15px] md:h-9 md:rounded-sm md:px-3.5 md:text-sm",
+        size === "lg" && "h-12 rounded-md px-5 text-[16px] md:h-11 md:text-[15px]",
+        size === "icon" && "size-11 rounded-md md:size-9 md:rounded-sm",
         size === "icon-sm" && "size-8 rounded-sm",
         variant === "primary" && "bg-accent text-white hover:bg-accent-hover active:bg-accent-hover",
         variant === "secondary" && "border border-rule-strong bg-bg text-ink hover:bg-surface active:bg-surface-2",
@@ -60,7 +60,7 @@ export function useFieldId(id?: string) {
 }
 
 export const inputClass =
-  "h-10 w-full rounded-sm border border-rule-strong bg-bg px-3 text-[15px] text-ink outline-none transition-colors placeholder:text-faint hover:border-faint focus:border-accent focus:ring-[3px] focus:ring-accent/15 disabled:bg-surface disabled:text-muted md:h-9 md:text-sm";
+  "h-12 w-full rounded-md border border-rule-strong bg-bg px-3.5 text-[16px] text-ink outline-none transition-[border-color,box-shadow] placeholder:text-faint hover:border-faint focus:border-accent focus:ring-[3px] focus:ring-accent/15 disabled:bg-surface disabled:text-muted md:h-10 md:rounded-sm md:px-3 md:text-sm";
 
 export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(function Input(
   { className, id, ...props },
@@ -136,7 +136,7 @@ export function Field({
   return (
     <div className={cn("flex min-w-0 flex-col gap-1.5", className)}>
       {label ? (
-        <label htmlFor={fid} className="text-[13px] font-medium text-ink-2">
+        <label htmlFor={fid} className="text-[14px] font-medium text-ink-2 md:text-[13px]">
           {label}
         </label>
       ) : null}
@@ -360,6 +360,108 @@ export function Segmented<T extends string>({
             {o.count !== undefined ? (
               <span className={cn("tnum text-[12px]", active ? "text-muted" : "text-faint")}>{o.count}</span>
             ) : null}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ---------------- Layout pieces ---------------- */
+
+export function Skeleton({ className, style }: { className?: string; style?: React.CSSProperties }) {
+  return <div aria-hidden className={cn("skeleton", className)} style={style} />;
+}
+
+export function Card({ children, className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
+  return (
+    <div className={cn("rounded-lg border border-rule bg-bg", className)} {...props}>
+      {children}
+    </div>
+  );
+}
+
+export function SectionTitle({ children, action, className }: { children: React.ReactNode; action?: React.ReactNode; className?: string }) {
+  return (
+    <div className={cn("mb-3 flex items-center justify-between gap-3", className)}>
+      <h2 className="text-[16px] font-semibold tracking-[-0.01em] text-ink">{children}</h2>
+      {action}
+    </div>
+  );
+}
+
+/** Big amount with label: the numbers the user reads first. */
+export function Stat({
+  label,
+  value,
+  tone = "plain",
+  sub,
+  className,
+  size = "md",
+}: {
+  label: React.ReactNode;
+  value: number;
+  tone?: "plain" | "debt" | "paid" | "due" | "accent";
+  sub?: React.ReactNode;
+  className?: string;
+  size?: "md" | "lg";
+}) {
+  return (
+    <div className={cn("min-w-0", className)}>
+      <p className="truncate text-[13px] font-medium text-muted">{label}</p>
+      <p
+        className={cn(
+          "tnum mt-1 truncate font-semibold tracking-[-0.02em]",
+          size === "lg" ? "text-[30px] leading-[1.1] md:text-[34px]" : "text-[21px] leading-tight md:text-[22px]",
+          tone === "debt" && "text-debt",
+          tone === "paid" && "text-paid",
+          tone === "due" && "text-due",
+          tone === "accent" && "text-accent",
+          tone === "plain" && "text-ink",
+        )}
+      >
+        {fmtAmount(value)}
+        <span className="ml-1 text-[0.55em] font-medium text-faint">DA</span>
+      </p>
+      {sub ? <div className="mt-0.5 truncate text-[13px] text-muted">{sub}</div> : null}
+    </div>
+  );
+}
+
+function fmtAmount(v: number) {
+  const n = Math.round(v * 100) / 100;
+  return new Intl.NumberFormat("fr-FR", { maximumFractionDigits: Number.isInteger(n) ? 0 : 2, minimumFractionDigits: Number.isInteger(n) ? 0 : 2 }).format(n);
+}
+
+/** Chips for a small set of choices (payment method…). */
+export function Chips<T extends string>({
+  value,
+  onChange,
+  options,
+  className,
+}: {
+  value: T;
+  onChange: (v: T) => void;
+  options: { value: T; label: React.ReactNode }[];
+  className?: string;
+}) {
+  return (
+    <div role="radiogroup" className={cn("flex flex-wrap gap-2", className)}>
+      {options.map((o) => {
+        const on = o.value === value;
+        return (
+          <button
+            key={o.value}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            onClick={() => onChange(o.value)}
+            className={cn(
+              "h-10 rounded-full border px-4 text-[14px] font-medium transition-colors md:h-8 md:px-3 md:text-[13px]",
+              on ? "border-accent bg-accent-soft text-accent" : "border-rule-strong text-ink-2 hover:bg-surface",
+            )}
+          >
+            {o.label}
           </button>
         );
       })}

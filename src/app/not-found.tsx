@@ -7,7 +7,7 @@ export default function NotFound() {
       <h1 className="text-[24px] font-bold">Page introuvable</h1>
       <p className="text-sm text-muted">Cette adresse ne correspond à aucune page de l&apos;application.</p>
       <Link href="/" className="mt-2 inline-flex h-10 items-center rounded-sm bg-accent px-4 text-sm font-medium text-white hover:bg-accent-hover">
-        Retour au tableau de bord
+        Retour à l&apos;accueil
       </Link>
     </main>
   );

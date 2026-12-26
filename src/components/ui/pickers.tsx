@@ -4,7 +4,7 @@ import * as React from "react";
 import { Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, Search, X } from "lucide-react";
 import { cn, inputClass, useFieldId } from "./core";
 import { Popover, PopoverContent, PopoverTrigger } from "./overlay";
-import { date as fmtDate, normalize, parseISO, toISO, todayISO } from "@/lib/format";
+import { addDays, date as fmtDate, normalize, parseISO, toISO, todayISO } from "@/lib/format";
 
 /* ---------------- Combobox (searchable single select) ---------------- */
 
@@ -119,7 +119,7 @@ export function Combobox({
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder={searchPlaceholder}
-            className="h-10 w-full bg-transparent text-[15px] outline-none md:text-sm"
+            className="h-12 w-full bg-transparent text-[16px] outline-none md:h-10 md:text-sm"
             onKeyDown={(e) => {
               if (e.key === "ArrowDown") {
                 e.preventDefault();
@@ -148,7 +148,7 @@ export function Combobox({
                 onMouseMove={() => setActive(i)}
                 onClick={() => pick(o.value)}
                 className={cn(
-                  "flex w-full items-center gap-2 rounded-[6px] px-2.5 py-2 text-left text-sm",
+                  "flex w-full items-center gap-2 rounded-md px-2.5 py-2.5 text-left text-[15px] md:py-2 md:text-sm",
                   i === active && "bg-surface",
                 )}
               >
@@ -165,74 +165,6 @@ export function Combobox({
           )}
         </div>
         {footer ? <div className="border-t border-rule p-1">{footer(() => setOpen(false), q)}</div> : null}
-      </PopoverContent>
-    </Popover>
-  );
-}
-
-/* ---------------- Multi select (checkbox list in a popover) ---------------- */
-
-export function MultiPick({
-  values,
-  onChange,
-  options,
-  placeholder = "Choisir…",
-  className,
-}: {
-  values: string[];
-  onChange: (v: string[]) => void;
-  options: { value: string; label: string; sub?: string }[];
-  placeholder?: string;
-  className?: string;
-}) {
-  const fieldId = useFieldId();
-  const [q, setQ] = React.useState("");
-  const filtered = options.filter((o) => normalize(`${o.label} ${o.sub ?? ""}`).includes(normalize(q))).slice(0, 200);
-  const toggle = (v: string) => onChange(values.includes(v) ? values.filter((x) => x !== v) : [...values, v]);
-  return (
-    <Popover>
-      <PopoverTrigger asChild>
-        <button id={fieldId} type="button" className={cn(inputClass, "flex items-center justify-between gap-2 text-left", !values.length && "text-faint", className)}>
-          <span className="truncate">
-            {values.length === 0
-              ? placeholder
-              : values.length <= 2
-                ? values.map((v) => options.find((o) => o.value === v)?.label ?? v).join(", ")
-                : `${values.length} sélectionnés`}
-          </span>
-          <ChevronDown className="size-4 shrink-0 text-muted" />
-        </button>
-      </PopoverTrigger>
-      <PopoverContent className="w-[var(--radix-popover-trigger-width)] min-w-[260px] p-0">
-        {options.length > 8 ? (
-          <div className="flex items-center gap-2 border-b border-rule px-3">
-            <Search className="size-4 text-faint" />
-            <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher…" className="h-10 w-full bg-transparent text-sm outline-none" />
-          </div>
-        ) : null}
-        <div className="max-h-[300px] overflow-y-auto p-1">
-          {filtered.map((o) => {
-            const on = values.includes(o.value);
-            return (
-              <button key={o.value} type="button" onClick={() => toggle(o.value)} className="flex w-full items-center gap-2.5 rounded-[6px] px-2.5 py-2 text-left text-sm hover:bg-surface">
-                <span className={cn("flex size-4 shrink-0 items-center justify-center rounded-[4px] border", on ? "border-accent bg-accent text-white" : "border-rule-strong")}>
-                  {on ? <Check className="size-3" strokeWidth={3} /> : null}
-                </span>
-                <span className="min-w-0 flex-1 truncate">{o.label}</span>
-                {o.sub ? <span className="text-[12px] text-muted">{o.sub}</span> : null}
-              </button>
-            );
-          })}
-          {filtered.length === 0 ? <p className="px-3 py-5 text-center text-sm text-muted">Aucun résultat</p> : null}
-        </div>
-        {values.length ? (
-          <div className="flex justify-between border-t border-rule px-2 py-1.5">
-            <span className="px-1 py-1 text-[12px] text-muted">{values.length} sélectionné(s)</span>
-            <button type="button" onClick={() => onChange([])} className="rounded-[5px] px-2 py-1 text-[13px] text-accent hover:bg-accent-soft">
-              Tout effacer
-            </button>
-          </div>
-        ) : null}
       </PopoverContent>
     </Popover>
   );
@@ -259,7 +191,7 @@ export function CalendarGrid({ value, onPick, min }: { value: string | null; onP
     setView({ y: d.getFullYear(), m: d.getMonth() });
   };
   return (
-    <div className="w-[280px] p-3">
+    <div className="w-[308px] p-3 md:w-[280px]">
       <div className="mb-2 flex items-center justify-between">
         <button type="button" aria-label="Mois précédent" onClick={() => shift(-1)} className="flex size-8 items-center justify-center rounded-sm text-muted hover:bg-surface hover:text-ink">
           <ChevronLeft className="size-4" />
@@ -285,7 +217,7 @@ export function CalendarGrid({ value, onPick, min }: { value: string | null; onP
               disabled={!!min && c < min}
               onClick={() => onPick(c)}
               className={cn(
-                "tnum h-9 rounded-[6px] text-[13px] transition-colors disabled:opacity-30",
+                "tnum h-10 rounded-md text-[14px] transition-colors disabled:opacity-30 md:h-9 md:text-[13px]",
                 c === value ? "bg-accent font-semibold text-white" : "text-ink hover:bg-surface",
                 c === today && c !== value && "font-semibold text-accent shadow-[inset_0_0_0_1px_var(--accent-line)]",
               )}
@@ -331,7 +263,7 @@ export function DatePicker({
           className={cn(inputClass, "flex items-center gap-2 text-left", size === "sm" && "h-8 text-[13px] md:h-8", !value && "text-faint", className)}
         >
           <Calendar className="size-4 shrink-0 text-muted" />
-          <span className="tnum min-w-0 flex-1 truncate">{value ? fmtDate(value, "num") : placeholder}</span>
+          <span className="tnum min-w-0 flex-1 truncate">{value ? (value === todayISO() ? `Aujourd'hui, ${fmtDate(value, "short")}` : fmtDate(value, "day") + " " + value.slice(0, 4)) : placeholder}</span>
           {clearable && value ? (
             <span
               role="button"
@@ -357,7 +289,7 @@ export function DatePicker({
           }}
         />
         <div className="flex flex-wrap gap-1 border-t border-rule p-2">
-          {(quick ?? [{ label: "Aujourd'hui", value: todayISO() }]).map((qk) => (
+          {(quick ?? [{ label: "Aujourd'hui", value: todayISO() }, { label: "Hier", value: addDays(todayISO(), -1) }]).map((qk) => (
             <button
               key={qk.label}
               type="button"
@@ -365,7 +297,7 @@ export function DatePicker({
                 onChange(qk.value);
                 setOpen(false);
               }}
-              className="rounded-[5px] px-2 py-1 text-[13px] font-medium text-accent hover:bg-accent-soft"
+              className="rounded-md px-3 py-2 text-[14px] font-medium text-accent hover:bg-accent-soft md:px-2 md:py-1 md:text-[13px]"
             >
               {qk.label}
             </button>
@@ -373,77 +305,5 @@ export function DatePicker({
         </div>
       </PopoverContent>
     </Popover>
-  );
-}
-
-/* ---------------- Tag input ---------------- */
-
-export function TagInput({
-  value,
-  onChange,
-  suggestions = [],
-  placeholder = "Ajouter une étiquette…",
-}: {
-  value: string[];
-  onChange: (v: string[]) => void;
-  suggestions?: string[];
-  placeholder?: string;
-}) {
-  const fieldId = useFieldId();
-  const [q, setQ] = React.useState("");
-  const [focus, setFocus] = React.useState(false);
-  const add = (t: string) => {
-    const v = t.trim();
-    if (v && !value.includes(v)) onChange([...value, v]);
-    setQ("");
-  };
-  const sugg = suggestions.filter((s) => !value.includes(s) && normalize(s).includes(normalize(q))).slice(0, 8);
-  return (
-    <div className="relative">
-      <div
-        className={cn(
-          "flex min-h-10 flex-wrap items-center gap-1.5 rounded-sm border border-rule-strong bg-bg px-2 py-1.5 md:min-h-9",
-          focus && "border-accent ring-[3px] ring-accent/15",
-        )}
-      >
-        {value.map((t) => (
-          <span key={t} className="inline-flex h-6 items-center gap-1 rounded-[5px] bg-surface-2 pl-2 pr-1 text-[13px] text-ink">
-            {t}
-            <button type="button" aria-label={`Retirer ${t}`} onClick={() => onChange(value.filter((x) => x !== t))} className="flex size-4 items-center justify-center rounded-[3px] text-muted hover:bg-rule-strong hover:text-ink">
-              <X className="size-3" />
-            </button>
-          </span>
-        ))}
-        <input
-          id={fieldId}
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          onFocus={() => setFocus(true)}
-          onBlur={() => setTimeout(() => setFocus(false), 120)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === ",") {
-              e.preventDefault();
-              add(q);
-            } else if (e.key === "Backspace" && !q && value.length) onChange(value.slice(0, -1));
-          }}
-          placeholder={value.length ? "" : placeholder}
-          className="h-6 min-w-[120px] flex-1 bg-transparent text-[15px] outline-none md:text-sm"
-        />
-      </div>
-      {focus && (sugg.length > 0 || q) ? (
-        <div className="float-in absolute left-0 right-0 top-full z-[75] mt-1.5 rounded-md bg-bg p-1 shadow-elev" data-state="open">
-          {q && !suggestions.includes(q.trim()) ? (
-            <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => add(q)} className="flex w-full rounded-[6px] px-2.5 py-2 text-left text-sm hover:bg-surface">
-              Créer « {q.trim()} »
-            </button>
-          ) : null}
-          {sugg.map((s) => (
-            <button key={s} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => add(s)} className="flex w-full rounded-[6px] px-2.5 py-2 text-left text-sm hover:bg-surface">
-              {s}
-            </button>
-          ))}
-        </div>
-      ) : null}
-    </div>
   );
 }

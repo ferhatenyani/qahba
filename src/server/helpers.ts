@@ -9,19 +9,9 @@ export async function ctx() {
   return getDb();
 }
 
+/** Re-renders the layout, which reloads all data for every page. */
 export function refresh() {
   revalidatePath("/", "layout");
-}
-
-export async function log(
-  entity: string,
-  entityId: number | null,
-  clientId: number | null,
-  action: string,
-  summary: string,
-) {
-  const db = await getDb();
-  await db.insert(s.activity).values({ entity, entityId, clientId, action, summary });
 }
 
 /** CMD-2026-0001 style sequence stored in settings. */
@@ -43,10 +33,14 @@ export function clean(v: unknown): string | null {
   return t === "" ? null : t;
 }
 
-export function numOrNull(v: unknown): number | null {
+export function toAmount(v: unknown): number | null {
   if (v === "" || v == null) return null;
-  const n = Number(String(v).replace(/\s/g, "").replace(",", "."));
-  return Number.isFinite(n) ? n : null;
+  const n = Number(String(v).replace(/[\s  ]/g, "").replace(",", "."));
+  return Number.isFinite(n) ? Math.round(n * 100) / 100 : null;
+}
+
+export function isISODate(v: unknown): v is string {
+  return typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
 }
 
 export type Result<T = undefined> = { ok: true; data?: T; message?: string } | { ok: false; error: string };

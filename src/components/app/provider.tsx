@@ -1,18 +1,59 @@
 "use client";
 
 import * as React from "react";
-import { useRouter, useSearchParams, usePathname } from "next/navigation";
-import type { Lookups } from "@/server/actions";
+import { usePathname } from "next/navigation";
+import { buildLedger, type Ledger } from "@/lib/ledger";
+import type { AppData, Company } from "@/server/data";
 
-/**
- * Drawer stack lives in the URL (?d=client:12|order:5) so the phone's back button
- * closes the top drawer and any drawer can be linked to. We use history.pushState
- * so opening a drawer never re-renders the page on the server.
- */
+/* ------------------------------------------------------------------
+   Data: the layout loads everything once; pages read it from here, so
+   moving between pages needs no extra request. Every save re-renders
+   the layout with fresh data.
+   ------------------------------------------------------------------ */
 
-export type DrawerSpec = { kind: string; id: string; params: Record<string, string> };
+type DataCtx = { L: Ledger; company: Company };
+const DataContext = React.createContext<DataCtx | null>(null);
 
-export function parseSpec(s: string): DrawerSpec {
+/** Shell (nav badges) lives outside the data boundary: it gets a copy through this store, browser only. */
+let shared: Ledger | null = null;
+const sharedListeners = new Set<() => void>();
+
+export function DataProvider({ data, children }: { data: AppData; children: React.ReactNode }) {
+  const L = React.useMemo(() => buildLedger(data.raw, data.today), [data]);
+  const value = React.useMemo(() => ({ L, company: data.company }), [L, data.company]);
+  React.useEffect(() => {
+    shared = L;
+    sharedListeners.forEach((l) => l());
+  }, [L]);
+  return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
+}
+
+export function useData() {
+  const c = React.useContext(DataContext);
+  if (!c) throw new Error("useData outside DataProvider");
+  return c;
+}
+
+export function useSharedLedger() {
+  return React.useSyncExternalStore(
+    (cb) => {
+      sharedListeners.add(cb);
+      return () => sharedListeners.delete(cb);
+    },
+    () => shared,
+    () => null,
+  );
+}
+
+/* ------------------------------------------------------------------
+   Sheets: the stack lives in the URL (?d=order:5|payment-form:new~order=5)
+   so the phone's back button closes the top sheet. history.pushState keeps
+   it client-side (no server request).
+   ------------------------------------------------------------------ */
+
+export type SheetSpec = { kind: string; id: string; params: Record<string, string> };
+
+export function parseSpec(s: string): SheetSpec {
   const [head, ...rest] = s.split("~");
   const [kind, id = "new"] = head.split(":");
   const params: Record<string, string> = {};
@@ -31,108 +72,90 @@ export function spec(kind: string, id: string | number = "new", params: Record<s
   return `${kind}:${id}${extra}`;
 }
 
-type Ctx = {
-  lookups: Lookups;
+type SheetCtx = {
   stack: string[];
   closing: number | null;
   open: (s: string) => void;
   replaceTop: (s: string) => void;
   close: () => void;
   closeAll: () => void;
-  version: number;
-  mutated: () => void;
 };
 
-const AppCtx = React.createContext<Ctx | null>(null);
+const SheetContext = React.createContext<SheetCtx | null>(null);
 
-export function useApp() {
-  const c = React.useContext(AppCtx);
-  if (!c) throw new Error("useApp outside provider");
+export function useSheets() {
+  const c = React.useContext(SheetContext);
+  if (!c) throw new Error("useSheets outside SheetProvider");
   return c;
 }
 
-const CLOSE_MS = 170;
+const CLOSE_MS = 180;
 
-export function AppProvider({ lookups, children }: { lookups: Lookups; children: React.ReactNode }) {
-  const sp = useSearchParams();
+function currentStack() {
+  return new URLSearchParams(window.location.search).get("d")?.split("|").filter(Boolean) ?? [];
+}
+
+/**
+ * The stack is React state, mirrored to the URL. The URL is only read on load,
+ * on route change and on back/forward, so a router refresh after a save
+ * (which rewrites the URL itself) cannot undo a sheet change.
+ */
+export function SheetProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const router = useRouter();
-  const stack = React.useMemo(() => (sp.get("d") ? sp.get("d")!.split("|").filter(Boolean) : []), [sp]);
+  const [stack, setStack] = React.useState<string[]>([]);
   const [closing, setClosing] = React.useState<number | null>(null);
-  const [version, setVersion] = React.useState(0);
+  const ref = React.useRef(stack);
+  ref.current = stack;
 
-  const write = React.useCallback(
-    (next: string[], mode: "push" | "replace") => {
-      const params = new URLSearchParams(window.location.search);
-      if (next.length) params.set("d", next.join("|"));
-      else params.delete("d");
-      const qs = params.toString();
-      const url = `${pathname}${qs ? `?${qs}` : ""}`;
-      if (mode === "push") window.history.pushState(null, "", url);
-      else window.history.replaceState(null, "", url);
-    },
-    [pathname],
-  );
+  React.useEffect(() => setStack(currentStack()), [pathname]);
+  React.useEffect(() => {
+    const onPop = () => setStack(currentStack());
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
+  const write = React.useCallback((next: string[], mode: "push" | "replace") => {
+    ref.current = next;
+    setStack(next);
+    const params = new URLSearchParams(window.location.search);
+    if (next.length) params.set("d", next.join("|"));
+    else params.delete("d");
+    const qs = params.toString();
+    const url = `${window.location.pathname}${qs ? `?${qs}` : ""}`;
+    // Pushed entries are marked so closing can go back instead of leaving a dead entry.
+    if (mode === "push") window.history.pushState({ ...(window.history.state ?? {}), qehbaSheet: next.length }, "", url);
+    else window.history.replaceState(window.history.state, "", url);
+  }, []);
 
   const open = React.useCallback(
     (s: string) => {
-      const cur = new URLSearchParams(window.location.search).get("d")?.split("|").filter(Boolean) ?? [];
+      const cur = ref.current;
       if (cur.at(-1) === s) return;
-      write([...cur.slice(-2), s], "push");
+      write([...cur.slice(-3), s], "push");
     },
     [write],
   );
 
-  const replaceTop = React.useCallback(
-    (s: string) => {
-      const cur = new URLSearchParams(window.location.search).get("d")?.split("|").filter(Boolean) ?? [];
-      write([...cur.slice(0, -1), s], "replace");
-    },
-    [write],
-  );
+  const replaceTop = React.useCallback((s: string) => write([...ref.current.slice(0, -1), s], "replace"), [write]);
 
   const close = React.useCallback(() => {
-    const cur = new URLSearchParams(window.location.search).get("d")?.split("|").filter(Boolean) ?? [];
+    const cur = ref.current;
     if (!cur.length) return;
     setClosing(cur.length - 1);
     window.setTimeout(() => {
       setClosing(null);
-      write(cur.slice(0, -1), "replace");
+      const next = ref.current.slice(0, -1);
+      const st = window.history.state as { qehbaSheet?: number } | null;
+      if (st?.qehbaSheet === ref.current.length) {
+        ref.current = next;
+        setStack(next);
+        window.history.back();
+      } else write(next, "replace");
     }, CLOSE_MS);
   }, [write]);
 
   const closeAll = React.useCallback(() => write([], "replace"), [write]);
 
-  // Server actions call revalidatePath, which already refreshes page data;
-  // this only tells open drawers to refetch their details.
-  const mutated = React.useCallback(() => setVersion((v) => v + 1), []);
-  void router;
-
-  const value = React.useMemo(
-    () => ({ lookups, stack, closing, open, replaceTop, close, closeAll, version, mutated }),
-    [lookups, stack, closing, open, replaceTop, close, closeAll, version, mutated],
-  );
-  return <AppCtx.Provider value={value}>{children}</AppCtx.Provider>;
-}
-
-/** Fetch drawer details and refetch after any mutation. */
-export function useDetail<T>(fetcher: () => Promise<T>, deps: React.DependencyList) {
-  const { version } = useApp();
-  const [data, setData] = React.useState<T | undefined>(undefined);
-  const [loading, setLoading] = React.useState(true);
-  React.useEffect(() => {
-    let alive = true;
-    setLoading(true);
-    fetcher().then((d) => {
-      if (alive) {
-        setData(d);
-        setLoading(false);
-      }
-    });
-    return () => {
-      alive = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [...deps, version]);
-  return { data, loading };
+  const value = React.useMemo(() => ({ stack, closing, open, replaceTop, close, closeAll }), [stack, closing, open, replaceTop, close, closeAll]);
+  return <SheetContext.Provider value={value}>{children}</SheetContext.Provider>;
 }
